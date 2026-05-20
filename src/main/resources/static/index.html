@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Orchestration — LangGraph4j</title>
+    <meta name="description" content="AI-powered risk management orchestration with multi-agent workflows using LangGraph4j">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                        <circle cx="14" cy="14" r="12" stroke="url(#logo-grad)" stroke-width="2.5"/>
+                        <circle cx="14" cy="14" r="5" fill="url(#logo-grad)"/>
+                        <circle cx="14" cy="6" r="2" fill="var(--accent)"/>
+                        <circle cx="20.9" cy="18" r="2" fill="var(--accent-secondary)"/>
+                        <circle cx="7.1" cy="18" r="2" fill="var(--accent-tertiary)"/>
+                        <defs>
+                            <linearGradient id="logo-grad" x1="2" y1="2" x2="26" y2="26">
+                                <stop stop-color="var(--accent)"/>
+                                <stop offset="1" stop-color="var(--accent-secondary)"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <span class="logo-text">LangGraph4j</span>
+                </div>
+                <button class="btn-icon" id="new-chat-btn" title="New chat">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </button>
+            </div>
+
+            <!-- Live Graph Visualization (DOM-based, dynamically built by JS) -->
+            <div class="sidebar-section graph-viz-section">
+                <div class="section-label">Live Graph</div>
+                <div class="flow-graph" id="flow-graph">
+                    <!-- Start node -->
+                    <div class="flow-node flow-terminal" id="fg-start">
+                        <span class="flow-dot"></span><span>START</span>
+                    </div>
+                    <div class="flow-connector" id="fc-start"></div>
+
+                    <!-- Orchestrator -->
+                    <div class="flow-node flow-orchestrator" id="fg-orchestrator">
+                        <span class="flow-icon">🔀</span>
+                        <span class="flow-name">Orchestrator</span>
+                        <span class="flow-status" id="fg-orchestrator-status"></span>
+                    </div>
+                    <div class="flow-connector" id="fc-orchestrator"></div>
+
+                    <!-- Branch container: populated dynamically -->
+                    <div class="flow-branch" id="fg-branch">
+                        <!-- JS inserts agent nodes, clarification, or direct_response here -->
+                    </div>
+
+                    <!-- Synthesizer (shown only when agents used) -->
+                    <div class="flow-connector" id="fc-synth" style="display:none"></div>
+                    <div class="flow-node flow-synth" id="fg-synthesizer" style="display:none">
+                        <span class="flow-icon">🔗</span>
+                        <span class="flow-name">Synthesizer</span>
+                        <span class="flow-status" id="fg-synthesizer-status"></span>
+                    </div>
+
+                    <div class="flow-connector" id="fc-end"></div>
+                    <!-- End node -->
+                    <div class="flow-node flow-terminal" id="fg-end">
+                        <span class="flow-dot"></span><span>END</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Event Log -->
+            <div class="sidebar-section event-log-section">
+                <div class="section-label">Event Log</div>
+                <div class="event-log" id="event-log">
+                    <div class="event-log-empty">Events will appear here during processing</div>
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="model-info">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                    <span>gemini-2.5-flash (OpenRouter)</span>
+                </div>
+                <div class="model-info" style="margin-top:4px">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                    <span>LangGraph4j v1.8.16</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main chat area -->
+        <main class="chat-main">
+            <header class="chat-header">
+                <button class="btn-icon sidebar-toggle" id="sidebar-toggle">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
+                <h1 class="chat-title">Risk Management Orchestrator</h1>
+                <div class="header-actions">
+                    <span class="conversation-id" id="conversation-id"></span>
+                </div>
+            </header>
+
+            <div class="messages-container" id="messages-container">
+                <div class="welcome-screen" id="welcome-screen">
+                    <div class="welcome-icon">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="url(#welcome-grad)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                            <path d="M2 17l10 5 10-5"/>
+                            <path d="M2 12l10 5 10-5"/>
+                            <defs>
+                                <linearGradient id="welcome-grad" x1="2" y1="2" x2="22" y2="22">
+                                    <stop stop-color="var(--accent)"/>
+                                    <stop offset="1" stop-color="var(--accent-secondary)"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+                    <h2>What can I help you with?</h2>
+                    <p class="welcome-sub">Powered by <strong>LangGraph4j</strong> — I route your request through a stateful graph of specialized agents for risk management, incident handling, and task management.</p>
+                    <div class="quick-actions">
+                        <button class="quick-action" data-message="Investigate potential cybersecurity risks in our cloud infrastructure">
+                            <span class="qa-icon risk">⚡</span>
+                            <span>Assess cloud security risks</span>
+                        </button>
+                        <button class="quick-action" data-message="Report a production database outage incident">
+                            <span class="qa-icon incident">🔥</span>
+                            <span>Report an incident</span>
+                        </button>
+                        <button class="quick-action" data-message="Create a task to review our disaster recovery plan and assign it to the infrastructure team">
+                            <span class="qa-icon task">📋</span>
+                            <span>Create & assign a task</span>
+                        </button>
+                        <button class="quick-action" data-message="A data breach incident occurred. Investigate the risk, log the incident, and create follow-up tasks.">
+                            <span class="qa-icon multi">🔀</span>
+                            <span>Multi-agent workflow</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <form class="input-form" id="chat-form">
+                    <div class="input-wrapper">
+                        <textarea
+                            id="message-input"
+                            placeholder="Describe your risk, incident, or task..."
+                            rows="1"
+                            autofocus
+                        ></textarea>
+                        <button type="submit" class="send-btn" id="send-btn" disabled>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                        </button>
+                    </div>
+                    <div class="input-hint">Press <kbd>Enter</kbd> to send · <kbd>Shift+Enter</kbd> for new line</div>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked@15/marked.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
